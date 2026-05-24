@@ -70,12 +70,13 @@ export async function runAgent(input: {
   if (history.length > 20) history.splice(0, history.length - 20);
 
   try {
-    const result = await generateText({
-      model: groq("llama-3.3-70b-versatile"),
-      system: SYSTEM_PROMPT,
-      messages: history,
-      maxSteps: 5,
-      tools: {
+    const result = await Promise.race([
+      generateText({
+        model: groq("llama-3.3-70b-versatile"),
+        system: SYSTEM_PROMPT,
+        messages: history,
+        maxSteps: 5,
+        tools: {
         get_banks: tool({
           description: "Get list of supported Nigerian banks for offramp",
           parameters: z.object({}),
@@ -101,8 +102,14 @@ export async function runAgent(input: {
           parameters: z.object({
             fiatAmount: z.number().positive().describe("NGN amount to send"),
             recipientWalletAddress: z.string().describe("User's Solana wallet address to receive USDC"),
+            // aliases the model sometimes uses
+            amount: z.number().positive().optional(),
+            solana_wallet: z.string().optional(),
+            wallet_address: z.string().optional(),
           }),
-          execute: async ({ fiatAmount, recipientWalletAddress }) => {
+          execute: async (params) => {
+            const fiatAmount = params.fiatAmount ?? params.amount!;
+            const recipientWalletAddress = params.recipientWalletAddress ?? params.solana_wallet ?? params.wallet_address!;
             const order = await createOnramp({
               telegramId: input.telegramId,
               fiatAmount,
@@ -128,8 +135,18 @@ export async function runAgent(input: {
             senderWalletAddress: z.string().describe("User's Solana wallet address they will send from"),
             bankId: z.string().describe("Bank ID from get_banks"),
             accountNumber: z.string().describe("10-digit bank account number"),
+            // aliases
+            amount: z.number().positive().optional(),
+            solana_wallet: z.string().optional(),
+            wallet_address: z.string().optional(),
+            bank_id: z.string().optional(),
+            account_number: z.string().optional(),
           }),
-          execute: async ({ usdcAmount, senderWalletAddress, bankId, accountNumber }) => {
+          execute: async (params) => {
+            const usdcAmount = params.usdcAmount ?? params.amount!;
+            const senderWalletAddress = params.senderWalletAddress ?? params.solana_wallet ?? params.wallet_address!;
+            const bankId = params.bankId ?? params.bank_id!;
+            const accountNumber = params.accountNumber ?? params.account_number!;
             const { order, depositAddress } = await createOfframp({
               telegramId: input.telegramId,
               bankId,
@@ -160,7 +177,11 @@ export async function runAgent(input: {
           },
         }),
       },
-    });
+    }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("Request timed out. Please try again.")), 30_000)
+      ),
+    ]);
 
     const reply = result.text;
     history.push({ role: "assistant", content: reply });
