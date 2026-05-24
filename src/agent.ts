@@ -89,31 +89,25 @@ export async function runAgent(input: {
         confirm_bank_account: tool({
           description: "Verify a bank account number and get the account holder name",
           parameters: z.object({
-            bankId: z.string().describe("Bank ID from get_banks"),
-            accountNumber: z.string().describe("10-digit account number"),
+            bank_id: z.string().describe("Bank ID from get_banks"),
+            account_number: z.string().describe("10-digit account number"),
           }),
-          execute: async ({ bankId, accountNumber }) => {
-            return confirmBankAccount({ bankId, accountNumber });
+          execute: async ({ bank_id, account_number }) => {
+            return confirmBankAccount({ bankId: bank_id, accountNumber: account_number });
           },
         }),
 
         create_onramp: tool({
           description: "Create an onramp order: user sends NGN via bank transfer and receives USDC to their Solana wallet",
           parameters: z.object({
-            fiatAmount: z.number().positive().describe("NGN amount to send"),
-            recipientWalletAddress: z.string().describe("User's Solana wallet address to receive USDC"),
-            // aliases the model sometimes uses
-            amount: z.number().positive().optional(),
-            solana_wallet: z.string().optional(),
-            wallet_address: z.string().optional(),
+            amount: z.number().positive().describe("NGN amount to send"),
+            wallet: z.string().describe("User's Solana wallet address to receive USDC"),
           }),
-          execute: async (params) => {
-            const fiatAmount = params.fiatAmount ?? params.amount!;
-            const recipientWalletAddress = params.recipientWalletAddress ?? params.solana_wallet ?? params.wallet_address!;
+          execute: async ({ amount, wallet }) => {
             const order = await createOnramp({
               telegramId: input.telegramId,
-              fiatAmount,
-              recipientWalletAddress,
+              fiatAmount: amount,
+              recipientWalletAddress: wallet,
             });
             return {
               orderId: order.order_id,
@@ -131,28 +125,18 @@ export async function runAgent(input: {
         create_offramp: tool({
           description: "Create an offramp order: user sends USDC to a deposit address and receives NGN to their bank",
           parameters: z.object({
-            usdcAmount: z.number().positive().describe("USDC amount to sell"),
-            senderWalletAddress: z.string().describe("User's Solana wallet address they will send from"),
-            bankId: z.string().describe("Bank ID from get_banks"),
-            accountNumber: z.string().describe("10-digit bank account number"),
-            // aliases
-            amount: z.number().positive().optional(),
-            solana_wallet: z.string().optional(),
-            wallet_address: z.string().optional(),
-            bank_id: z.string().optional(),
-            account_number: z.string().optional(),
+            amount: z.number().positive().describe("USDC amount to sell"),
+            wallet: z.string().describe("User's Solana wallet address they will send from"),
+            bank_id: z.string().describe("Bank ID from get_banks"),
+            account_number: z.string().describe("10-digit bank account number"),
           }),
-          execute: async (params) => {
-            const usdcAmount = params.usdcAmount ?? params.amount!;
-            const senderWalletAddress = params.senderWalletAddress ?? params.solana_wallet ?? params.wallet_address!;
-            const bankId = params.bankId ?? params.bank_id!;
-            const accountNumber = params.accountNumber ?? params.account_number!;
+          execute: async ({ amount, wallet, bank_id, account_number }) => {
             const { order, depositAddress } = await createOfframp({
               telegramId: input.telegramId,
-              bankId,
-              accountNumber,
-              usdcAmount,
-              senderWalletAddress,
+              bankId: bank_id,
+              accountNumber: account_number,
+              usdcAmount: amount,
+              senderWalletAddress: wallet,
             });
             return {
               orderId: order.order_id,
