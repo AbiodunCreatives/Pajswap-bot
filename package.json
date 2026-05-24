@@ -1,0 +1,29 @@
+{
+  "name": "pajswap-bot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Telegram bot for NGN ↔ USDC onramp/offramp via PAJCash",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "pajcash:session": "tsx src/pajcash-session.ts"
+  },
+  "packageManager": "pnpm@10.30.3",
+  "dependencies": {
+    "@ai-sdk/groq": "^3.0.39",
+    "ai": "^6.0.185",
+    "@supabase/supabase-js": "^2.98.0",
+    "dotenv": "^17.3.1",
+    "express": "^5.2.1",
+    "grammy": "^1.41.0",
+    "ioredis": "^5.10.0",
+    "tsx": "^4.21.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^25.3.3",
+    "typescript": "^5.9.3"
+  }
+}
